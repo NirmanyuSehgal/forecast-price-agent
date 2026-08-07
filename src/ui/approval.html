@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forecast &amp; Price Optimization — Approval Console</title>
+  <style>
+    body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+    header { padding: 16px 24px; background: #1e293b; border-bottom: 1px solid #334155; }
+    h1 { font-size: 18px; margin: 0; }
+    main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #334155; font-size: 14px; }
+    th { color: #94a3b8; font-weight: 600; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+    .awaiting { background: #78350f; color: #fde68a; }
+    .completed { background: #14532d; color: #bbf7d0; }
+    .lift-pos { color: #4ade80; }
+    .lift-neg { color: #f87171; }
+    button { cursor: pointer; border: 0; border-radius: 6px; padding: 8px 14px; font-size: 13px; }
+    .approve { background: #16a34a; color: white; }
+    .reject { background: #b91c1c; color: white; }
+    .review { background: #334155; color: #e2e8f0; }
+    .actions { display: flex; gap: 8px; }
+    .tier { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .row-detail { font-size: 12px; color: #94a3b8; }
+    #toast { position: fixed; bottom: 20px; right: 20px; background: #1e293b; border: 1px solid #334155;
+             padding: 12px 16px; border-radius: 8px; display: none; }
+  </style>
+</head>
+<body>
+  <header><h1>Forecast &amp; Price Optimization — Tiered Approval Console</h1></header>
+  <main>
+    <div class="actions" style="margin-bottom:16px;">
+      <button class="review" onclick="load()">Refresh</button>
+      <button class="approve" onclick="newRun()">New Run</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Run</th><th>Domain</th><th>Status</th><th>Profit Lift</th><th>Actions</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </main>
+  <div id="toast"></div>
+
+  <script>
+    const TIERS = {
+      "awaiting_approval": "L2: Manager approval required before publish"
+    };
+
+    async function load() {
+      const res = await fetch("/runs");
+      const runs = await res.json();
+      const rows = document.getElementById("rows");
+      rows.innerHTML = "";
+      for (const r of runs) {
+        const lift = (r.evaluation && r.evaluation.pricing_lift_pct) || 0;
+        const liftCls = lift >= 0 ? "lift-pos" : "lift-neg";
+        const tier = TIERS[r.status] || "";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>${r.run_id}</b><div class="row-detail">${r.started_at || ""}</div></td>
+          <td>${r.domain || ""}</td>
+          <td><span class="badge ${r.status === "completed" ? "completed" : "awaiting"}">${r.status}</span>
+              <div class="tier">${tier}</div></td>
+          <td class="${liftCls}">${lift.toFixed(1)}%</td>
+          <td>
+            <div class="actions">
+              <button class="review" onclick="view('${r.run_id}')">View</button>
+              ${r.status === "awaiting_approval"
+                ? `<button class="approve" onclick="decide('${r.run_id}', true)">Approve</button>
+                   <button class="reject" onclick="decide('${r.run_id}', false)">Reject</button>`
+                : ""}
+            </div>
+          </td>`;
+        rows.appendChild(tr);
+      }
+    }
+
+    async function newRun() {
+      const res = await fetch("/runs", { method: "POST" });
+      const data = await res.json();
+      toast("Started run " + data.run_id);
+      load();
+    }
+
+    async function decide(runId, approved) {
+      const reason = approved ? "Approved via console" : "Rejected via console";
+      const res = await fetch(`/runs/${runId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved, reviewer: "console", reason })
+      });
+      const data = await res.json();
+      toast(approved ? "Approved & published" : "Rejected");
+      load();
+    }
+
+    async function view(runId) {
+      const res = await fetch(`/runs/${runId}`);
+      const data = await res.json();
+      toast("Run " + runId + ": " + (data.status || ""));
+      console.log(data);
+    }
+
+    function toast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => (t.style.display = "none"), 2500);
+    }
+
+    load();
+  </script>
+</body>
+</html>

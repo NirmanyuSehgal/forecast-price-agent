@@ -1,0 +1,45 @@
+# Global settings.
+logging:
+  level: INFO
+  json: true
+
+data_dir: data
+random_seed: 42
+
+# Checkpoint backend: memory (dev/test) or sqlite (production).
+checkpoint:
+  backend: sqlite   # memory | sqlite
+
+api:
+  host: 0.0.0.0
+  port: 8000
+  db_path: data/fpa.db   # SQLite database for run metadata + artifacts
+
+# Email delivery (Phase B): console | smtp | resend
+email:
+  provider: console
+  from: "Forecast & Price <noreply@example.com>"
+  base_url: http://localhost:8000
+  verify_path: /auth/verify
+  verification_ttl_hours: 24
+  resend_cooldown_minutes: 12
+  smtp_host: ""
+  smtp_port: 587
+  smtp_user: ""
+  smtp_password: ""
+  resend_api_key: ""
+
+# Merchant auth (Phase B)
+auth:
+  session_ttl_hours: 72
+  google_client_id: ""
+  shopify_client_id: ""
+  shopify_client_secret: ""
+  shopify_scopes: "read_products,write_products,read_orders,read_inventory"
+  shopify_callback_path: /auth/shopify/callback
+  shopify_uninstall_path: /auth/shopify/uninstall
+  frontend_origin: ""
+
+scheduler:
+  enabled: false
+  cron: "0 2 * * *"   # nightly batch (Phase 6+)

@@ -1,0 +1,4 @@
+# This repo is built and deployed on Linux (Docker). Force LF line endings so
+# shell scripts (entrypoint.sh) and configs behave identically on Windows dev
+# machines and Linux containers.
+* text eol=lf

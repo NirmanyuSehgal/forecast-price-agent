@@ -1,0 +1,29 @@
+# Domain adapter: retail (generic template for other verticals).
+# Describes the canonical entity space, target, available covariates, and
+# (reserved for later phases) the business constraints used by the optimizer.
+
+domain: retail
+description: "Daily SKU-level demand with price, promotion, weather, competitor signals."
+
+frequency: D
+target: demand
+
+# Covariates available in the canonical dataset for this domain.
+covariates:
+  - price
+  - promo
+  - temperature
+  - competitor_price
+
+# Entity dimensions (used for hierarchical reconciliation in later phases).
+entity_levels:
+  - store
+  - sku
+
+# Constraint stubs consumed by the optimizer agent (Phase 6+).
+constraints:
+  price_min_pct_of_base: 0.70      # floor: never price below 70% of base
+  price_max_pct_of_base: 1.30      # cap: never price above 130% of base
+  max_abs_change_pct_per_period: 0.15
+  margin_floor: 0.20               # gross margin must stay >= 20%
+  inventory_aware: true

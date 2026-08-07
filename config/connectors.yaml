@@ -1,0 +1,67 @@
+# Connector definitions (generic / multi-domain).
+# The `synthetic` source is enabled by default so the platform runs without
+# external credentials. Add real sources and toggle `enabled`.
+#
+# A source can be bound to a store platform via `platform: <name>` (one of
+# shopify/rest/sql/csv). When a run targets a store (store_id), the bound
+# source is used and per-store credentials are resolved from the `stores`
+# table (encrypted access token + config_json), overriding the `*_env` values.
+
+default_source: synthetic
+
+sources:
+  synthetic:
+    enabled: true
+    type: synthetic
+    n_entities: 12
+    days: 730
+    freq: D
+    seed: 42
+    start_date: "2024-01-01"
+
+  # Local CSV source for store-scoped runs. The file path is provided per
+  # store in the store's config (`{"csv_path": "data/external/demand.csv"}`).
+  csv_store:
+    enabled: true
+    type: csv
+    platform: csv
+    freq: D
+
+  # SQL warehouse source (disabled until credentials exist).
+  # sql_warehouse:
+  #   enabled: false
+  #   type: sql
+  #   platform: sql
+  #   uri_env: WAREHOUSE_URI
+  #   query: >
+  #     SELECT entity_id, ts AS timestamp, demand AS target,
+  #            price, promo, temperature, competitor_price
+  #     FROM sales_daily
+  #     WHERE ts BETWEEN :start AND :end
+  #   freq: D
+
+  # REST API source (disabled until endpoint exists).
+  # rest_api:
+  #   enabled: false
+  #   type: rest
+  #   platform: rest
+  #   base_url_env: DEMAND_API_URL
+  #   token_env: DEMAND_API_TOKEN
+  #   path: /v1/series
+  #   freq: D
+
+  # Shopify store source (disabled until credentials exist). Store-scoped runs
+  # override the domain/token from the connected store.
+  # shopify_store:
+  #   enabled: false
+  #   type: shopify
+  #   platform: shopify
+  #   freq: D
+
+  # Local CSV file source (disabled by default).
+  # csv_file:
+  #   enabled: false
+  #   type: csv
+  #   csv_path: data/external/demand.csv
+  #   csv_encoding: utf-8
+  #   freq: D
