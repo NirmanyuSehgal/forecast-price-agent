@@ -4,12 +4,57 @@ from typing import Any
 
 import pandas as pd
 
+from ..config_loader import load_settings
+from ..llm import build_supervisor_summary, create_llm_client
 from ..state import AgentState
 from ..utils.logging import get_logger
 from ..utils.run_store import put as store_put
 from ..utils.run_store import to_native
 
 logger = get_logger("supervisor")
+
+
+def _load_llm_settings() -> dict[str, Any]:
+    """Load LLM supervisor settings from config."""
+    settings = load_settings()
+    sup = settings.supervisor or {}
+    return {
+        "enabled": sup.get("enabled", False),
+        "provider": sup.get("provider", "none"),
+        "base_url": sup.get("base_url", "http://host.docker.internal:11434/v1"),
+        "model": sup.get("model", "llama3.2:3b"),
+        "api_key_env": sup.get("api_key_env", "FPA_LLM_API_KEY"),
+        "timeout_s": sup.get("timeout_s", 30),
+        "max_tokens": sup.get("max_tokens", 512),
+        "temperature": sup.get("temperature", 0.1),
+    }
+
+
+def _make_llm_client(settings: dict[str, Any]):
+    """Create the appropriate LLM client based on settings."""
+    import os
+
+    if not settings["enabled"] or settings["provider"] == "none":
+        from ..llm.client import NullLLMClient
+
+        return NullLLMClient()
+
+    if settings["provider"] == "openai_compatible":
+        api_key = os.getenv(settings.get("api_key_env", "FPA_LLM_API_KEY"))
+        from ..llm.client import LLMClient
+
+        return LLMClient(
+            base_url=settings["base_url"],
+            api_key=api_key,
+            model=settings.get("model", "llama3.2:3b"),
+            timeout_s=settings.get("timeout_s", 30),
+            max_tokens=settings.get("max_tokens", 512),
+            temperature=settings.get("temperature", 0.1),
+        )
+
+    from ..llm.client import NullLLMClient
+
+    return NullLLMClient()
 
 
 def supervisor_should_publish(state: AgentState) -> str:
@@ -27,6 +72,7 @@ def supervisor_should_publish(state: AgentState) -> str:
         do not auto-publish.
       - Otherwise route to publish (human approval via HITL interrupt).
     """
+    # Deterministic hard blocks (LLM cannot override these)
     if state.get("error_count", 0) > 0:
         logger.warning("supervisor_hold", reason="errors", errors=state.get("error_count"))
         return "skip_publish"
@@ -44,17 +90,79 @@ def supervisor_should_publish(state: AgentState) -> str:
     if lift < -5.0:  # policy materially worse than baseline
         logger.warning("supervisor_hold", reason="negative_lift", lift=lift)
         return "skip_publish"
+
+    # Check LLM advisory verdict (if enabled)
+    llm_settings = _load_llm_settings()
+    if llm_settings["enabled"]:
+        state_dict: dict[str, Any] = dict(state)  # type: ignore[attr-defined]
+        review = state_dict.get("supervisor_review") or {}
+        if review.get("decision") == "hold":
+            logger.warning("supervisor_llm_hold", reason=review.get("reasons", []))
+            return "skip_publish"
+
     return "publish"
 
 
 def supervisor_node(state: AgentState) -> dict[str, Any]:
-    """No-op node; routing decision is made by the conditional edge.
+    """Run LLM supervisor review and store verdict in state.
 
-    Exists only so the supervisor has a graph node (LangGraph requires a node
-    to attach the conditional edge). The actual gate logic lives in
-    ``supervisor_should_publish``.
+    This runs before the conditional edge and stores the LLM verdict in state
+    so that supervisor_should_publish can consult it.
     """
-    return {}
+    # Load settings
+    llm_settings = _load_llm_settings()
+
+    # If LLM disabled, just return empty (deterministic path)
+    if not llm_settings["enabled"] or llm_settings["provider"] == "none":
+        return {}
+
+    # Build summary for LLM
+
+    import asyncio
+
+    async def _run_llm_review(state_dict: dict) -> dict:
+
+        summary = await build_supervisor_summary(state_dict)
+
+        client = await create_llm_client(
+            enabled=True,
+            provider=llm_settings["provider"],
+            base_url=llm_settings["base_url"],
+            api_key=llm_settings.get("api_key_env"),  # Will be read from env in client
+            model=llm_settings["model"],
+            timeout_s=llm_settings["timeout_s"],
+            max_tokens=512,
+            temperature=0.1,
+        )
+
+        try:
+            async with client:
+                verdict = await client.review(summary)
+            return {"supervisor_review": verdict.__dict__}
+        except Exception as exc:  # noqa: BLE001
+            logger.error("llm_review_failed", error=str(exc))
+            return {
+                "supervisor_review": {
+                    "decision": "publish",
+                    "confidence": 0.0,
+                    "reasons": [f"LLM error: {exc}"],
+                    "risks": ["LLM unavailable, deterministic rules applied"],
+                    "degraded": True,
+                }
+            }
+
+    # Run the async LLM call
+    try:
+        loop = asyncio.get_event_loop()
+    except RuntimeError:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+
+    result = loop.run_until_complete(_run_llm_review(dict(state)))  # type: ignore[arg-type]
+    logger.info(
+        "llm_supervisor_review", verdict=result.get("supervisor_review", {}).get("decision")
+    )
+    return result
 
 
 def publish_node(state: AgentState) -> dict[str, Any]:

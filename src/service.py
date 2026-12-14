@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import traceback
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -129,10 +130,12 @@ def start_run(
         paused = app.get_state(cfg).next == ("publish",)
         status = "awaiting_approval" if paused else "completed"
         paused_before = "publish" if paused else None
-    except Exception:
+        error_msg = None
+    except Exception as exc:
         status = "failed"
         paused_before = None
-        raise
+        error_msg = f"{type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+        # Don't re-raise, we handle the failure by marking the run as failed
     finally:
         finished = datetime.now(timezone.utc).isoformat()
         get_db().upsert_run(
@@ -144,6 +147,7 @@ def start_run(
             store_id=store_id,
             paused_before=paused_before,
             completed_at=finished if status in ("completed", "failed") else None,
+            error=error_msg,
         )
 
     logger.info("run_started", run_id=run_id, status=status, merchant_id=merchant_id)

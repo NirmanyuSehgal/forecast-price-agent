@@ -86,7 +86,8 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at   TEXT NOT NULL,
     completed_at TEXT,
     paused_before TEXT,
-    error_count  INTEGER NOT NULL DEFAULT 0
+    error_count  INTEGER NOT NULL DEFAULT 0,
+    error        TEXT
 );
 
 CREATE TABLE IF NOT EXISTS artifacts (
@@ -257,6 +258,7 @@ class BaseDatabase(ABC):
         completed_at: str | None = None,
         paused_before: str | None = None,
         error_count: int = 0,
+        error: str | None = None,
     ) -> None: ...
 
     @abstractmethod
@@ -645,17 +647,19 @@ class Database(BaseDatabase):
         completed_at=None,
         paused_before=None,
         error_count=0,
+        error=None,
     ) -> None:
         conn = self._conn()
         conn.execute(
             """INSERT INTO runs (run_id, merchant_id, store_id, domain, status, started_at,
-                   completed_at, paused_before, error_count)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   completed_at, paused_before, error_count, error)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(run_id) DO UPDATE SET
                    status=excluded.status,
                    completed_at=excluded.completed_at,
                    paused_before=excluded.paused_before,
-                   error_count=excluded.error_count""",
+                   error_count=excluded.error_count,
+                   error=excluded.error""",
             (
                 run_id,
                 merchant_id,
@@ -666,6 +670,7 @@ class Database(BaseDatabase):
                 completed_at,
                 paused_before,
                 error_count,
+                error,
             ),
         )
         conn.commit()
@@ -1048,14 +1053,16 @@ class PostgresDatabase(BaseDatabase):
         completed_at=None,
         paused_before=None,
         error_count=0,
+        error=None,
     ) -> None:
         self._execute(
             """INSERT INTO runs (run_id, merchant_id, store_id, domain, status, started_at,
-                   completed_at, paused_before, error_count)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                   completed_at, paused_before, error_count, error)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT(run_id) DO UPDATE SET
                    status=excluded.status, completed_at=excluded.completed_at,
-                   paused_before=excluded.paused_before, error_count=excluded.error_count""",
+                   paused_before=excluded.paused_before, error_count=excluded.error_count,
+                   error=excluded.error""",
             (
                 run_id,
                 merchant_id,
@@ -1066,6 +1073,7 @@ class PostgresDatabase(BaseDatabase):
                 completed_at,
                 paused_before,
                 error_count,
+                error,
             ),
         )
 

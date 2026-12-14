@@ -64,6 +64,7 @@ class Settings(BaseModel):
     email: dict[str, Any] = Field(default_factory=dict)
     auth: dict[str, Any] = Field(default_factory=dict)
     scheduler: dict[str, Any] = Field(default_factory=dict)
+    supervisor: dict[str, Any] = Field(default_factory=dict)
 
 
 def _read_yaml(path: str | Path) -> dict[str, Any]:

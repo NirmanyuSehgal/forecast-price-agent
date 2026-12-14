@@ -20,6 +20,12 @@ RUN pip install --upgrade pip && \
 # ---------------------------------------------------------------------------
 FROM base AS production
 
+# Runtime system libs required by compiled ML deps (lightgbm -> libgomp).
+# Kept here (not in base) so the deps stage's pip-install layer stays cached.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=deps /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=deps /usr/local/bin /usr/local/bin
 

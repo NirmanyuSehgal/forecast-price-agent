@@ -1,13 +1,12 @@
 # Forecast & Price Optimization Agent
 
 Production-ready agentic platform for **demand forecasting** and **price optimization**
-built on time-series foundation models (Chronos-2) and a LangGraph multi-agent
-orchestration layer. Generic and multi-domain — works for retail, CPG, e-commerce,
+built on LightGBM and a LangGraph multi-agent orchestration layer. Generic and multi-domain — works for retail, CPG, e-commerce,
 and beyond.
 
 ## Highlights
 
-- **Chronos-2 + LightGBM** ensemble forecasting with probabilistic intervals
+- **LightGBM** forecasting with probabilistic intervals via conformal calibration
 - **EconML DML** causal price elasticity estimation (handles endogeneity)
 - **SciPy constrained optimizer** for revenue-maximizing price recommendations
 - **Conformal calibration** for statistically valid prediction intervals
@@ -88,7 +87,7 @@ Makefile             lint / test / fmt / docker shortcuts
 
 1. **Ingest** — Connector fetches data → normalized DataFrame
 2. **Feature Eng** — Lags, rolling stats, calendar, promotions
-3. **Forecast** — Chronos-2 (zero-shot) + LightGBM ensemble with conformal intervals
+3. **Forecast** — LightGBM with conformal intervals
 4. **Elasticity** — EconML DML causal price elasticity
 5. **Optimize** — SciPy constrained optimization
 6. **Simulate** — Scenario comparison (optimized vs baseline)

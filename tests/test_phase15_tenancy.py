@@ -164,7 +164,8 @@ class TestLegacyMigration:
                    started_at TEXT NOT NULL,
                    completed_at TEXT,
                    paused_before TEXT,
-                   error_count INTEGER NOT NULL DEFAULT 0
+                   error_count INTEGER NOT NULL DEFAULT 0,
+                   error TEXT
                );"""
         )
         raw.commit()

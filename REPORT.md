@@ -1,7 +1,7 @@
 # Forecast & Price Optimization Agent — Build & Test Report
 
 **Status:** MVP complete (Phases 1–14) · **Tests:** 157 passed · **Lint:** ruff clean · **Types:** mypy clean
-**Date:** 2026-07-31 · **Python:** 3.13 · **Orchestration:** LangGraph · **Forecast models:** Chronos-2 + LightGBM · **Causal ML:** EconML DML
+**Date:** 2026-07-31 · **Python:** 3.13 · **Orchestration:** LangGraph · **Forecast models:** LightGBM · **Causal ML:** EconML DML
 
 ---
 
@@ -15,7 +15,7 @@ Retailers need automated, evidence-based **demand forecasting and price optimiza
 
 **Built** a production-ready agentic pricing & forecasting platform that ingests sales data from 5 connector types (SQL, REST, Shopify, CSV, synthetic), runs a 10-stage LangGraph pipeline (ingest → features → forecast → elasticity → optimize → simulate → evaluate → supervisor → HITL → publish), and serves it via a rate-limited, RBAC-secured FastAPI, an APScheduler cron runner, and a Streamlit dashboard — all containerized with a multi-stage Docker build and CI.
 
-**Tech used:** Python 3.13, LangGraph (checkpointed state graph), Chronos-2 zero-shot foundation model + LightGBM ensemble, EconML Double ML for causal price elasticity, SciPy constrained optimization, conformal prediction, SHAP, PSI + KS drift detection, FastAPI + slowapi, APScheduler, Streamlit, SQLite (WAL), Prometheus, structlog, Docker, GitHub Actions.
+**Tech used:** Python 3.13, LangGraph (checkpointed state graph), LightGBM ensemble, EconML Double ML for causal price elasticity, SciPy constrained optimization, conformal prediction, SHAP, PSI + KS drift detection, FastAPI + slowapi, APScheduler, Streamlit, SQLite (WAL), Prometheus, structlog, Docker, GitHub Actions.
 
 ### 2.1 Component Inventory (Phases 1–14)
 
@@ -23,7 +23,7 @@ Retailers need automated, evidence-based **demand forecasting and price optimiza
 |-------|-----------|-----------|
 | 1 | Scaffold + config | Pydantic-typed YAML configs, canonical DataFrame schema, connector registry |
 | 2 | Ingestion + features | Synthetic/SQL/REST connectors, data-quality checks, lag/rolling/calendar/promo features |
-| 3 | Forecasting | Chronos-2 + LightGBM ensemble, rolling backtest, quantile outputs |
+| 3 | Forecasting | LightGBM ensemble, rolling backtest, quantile outputs |
 | 4 | Elasticity + optimizer | Log-log elasticity (own + cross), SciPy constrained profit optimizer |
 | 5 | Simulation + HITL | Scenario simulation, supervisor gate, interrupt-before-publish approval |
 | 6 | API + UI + metrics | FastAPI v0.2.0, static approval console, Prometheus counters, Docker, CI |
@@ -124,7 +124,7 @@ Full reference: `docs/DEPLOYMENT.md` and `README.md`.
 ## 5. What the Project Is
 
 A generic, multi-domain **agentic demand-forecasting and price-optimization platform**:
-time-series foundation models (Chronos-2) and LightGBM produce probabilistic demand
+LightGBM produces probabilistic demand
 forecasts; EconML Double ML isolates true causal price elasticity from confounding
 promotions/seasonality; a constrained optimizer finds profit-maximizing prices; PSI/KS
 drift detection and SHAP explainability guard against stale or opaque decisions; a

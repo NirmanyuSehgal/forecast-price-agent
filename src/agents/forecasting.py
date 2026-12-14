@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import Any
 
 from ..models import (
-    ChronosForecastModel,
     ForecastModel,
     LightGBMForecastModel,
     mlflow_log_backtest,
@@ -34,7 +33,7 @@ def forecasting_node(state: AgentState) -> dict[str, Any]:
 
     Pipeline:
       1. Load featured frame from run store.
-      2. Rolling-origin backtest of Chronos-2 + LightGBM; log to MLflow.
+      2. Rolling-origin backtest of LightGBM; log to MLflow.
       3. Select the model with the lowest SMAPE (tie-break: pinball).
       4. Refit the winner on full history and forecast ``horizon`` steps.
     Writes ``forecast`` (dict with entity_ids, timestamps, point, quantiles) and
@@ -53,19 +52,15 @@ def forecasting_node(state: AgentState) -> dict[str, Any]:
     quantiles = state.get("quantiles", DEFAULT_QUANTILES)
     covariates = state.get("covariates", ["promo", "price", "temperature", "competitor_price"])
 
-    # Candidate models: default includes Chronos-2 (heavy, downloads weights)
-    # and LightGBM. Override via state["forecast_models"] (e.g. ["lightgbm"]).
-    requested = state.get("forecast_models") or ["lightgbm", "chronos-2"]
+    # Candidate model: LightGBM (Chronos-2 removed). Override via state["forecast_models"].
+    requested = state.get("forecast_models") or ["lightgbm"]
     candidates: list[ForecastModel] = []
     for name in requested:
         if name == "lightgbm":
             candidates.append(LightGBMForecastModel(quantiles=quantiles))
-        elif name == "chronos-2":
-            candidates.append(ChronosForecastModel(quantile_levels=quantiles))
 
     # Pass the full featured frame through: it already contains lag/rolling
-    # features (used by LightGBM) and the target/covariates (used by Chronos).
-    # Chronos ignores columns it does not need.
+    # features and the target/covariates.
     history = df
 
     scores: list = []

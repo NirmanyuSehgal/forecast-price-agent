@@ -4,7 +4,7 @@
 
 - Python 3.13+ (backend) and Node.js 22+ (frontend) for local development
 - Docker & Docker Compose (for containerized deployment)
-- 4 GB RAM minimum (Chronos-2 model requires ~2 GB)
+- 2 GB RAM minimum
 
 ## Local Development
 
@@ -216,7 +216,7 @@ backend (see `frontend/README.md`).
 
 1. **Ingest** — Connector fetches data → normalized DataFrame
 2. **Feature Eng** — Lags, rolling stats, calendar features, promotions
-3. **Forecast** — Chronos-2 (zero-shot) + LightGBM (supervised) ensemble
+3. **Forecast** — LightGBM (supervised) with conformal intervals
 4. **Elasticity** — EconML DML causal price elasticity estimation
 5. **Optimize** — SciPy constrained optimization for revenue-maximizing prices
 6. **Simulate** — Compare optimized vs baseline scenario
@@ -241,7 +241,7 @@ backend (see `frontend/README.md`).
 `data/encryption.key` file (dev fallback) was lost. Always pin
 `FPA_ENCRYPTION_KEY` in production.
 
-**Out of memory**: Chronos-2 uses ~2 GB RAM. Reduce `n_entities` in
+**Out of memory**: Reduce `n_entities` in
 `config/connectors.yaml` for lighter runs.
 
 **SQLite locked**: The platform uses WAL mode with busy timeouts. If you see

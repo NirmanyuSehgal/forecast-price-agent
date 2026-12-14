@@ -11,8 +11,8 @@ def build_phase3_graph():
 
     Each node reads/writes the shared ``AgentState``. Uses a MemorySaver
     checkpointer so runs are resumable in dev. The forecasting node backtests
-    candidate models (Chronos-2, LightGBM), selects the best by SMAPE, and
-    produces a probabilistic forecast stored in the run store.
+    LightGBM, selects the best by SMAPE, and produces a probabilistic forecast
+    stored in the run store.
     """
     from langgraph.checkpoint.memory import MemorySaver
 
