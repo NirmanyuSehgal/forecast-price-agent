@@ -5,9 +5,9 @@ from typing import Any
 
 import pandas as pd
 
-from src.config_loader import load_connector_config, load_domain_config
-from src.connectors import _REGISTRY, build_connector
-from src.utils.persistence import get_db, init_db
+from ..config_loader import load_connector_config, load_domain_config
+from ..connectors import _REGISTRY, build_connector
+from ..utils.persistence import get_db, init_db
 
 
 def _ensure_db() -> None:
@@ -143,7 +143,7 @@ def format_duration(started_at: str, completed_at: str | None = None) -> str:
 def get_scheduler_status() -> dict[str, Any]:
     """Get scheduler status from the scheduler module."""
     try:
-        from src.scheduler_app import get_scheduler_status as _get_status
+        from ..scheduler_app import get_scheduler_status as _get_status
 
         return _get_status()
     except Exception:  # noqa: BLE001

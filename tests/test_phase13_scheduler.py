@@ -213,7 +213,7 @@ def test_api_scheduler_stop_requires_admin() -> None:
 # ---------------------------------------------------------------------------
 def test_dashboard_get_scheduler_status() -> None:
     """Dashboard helper returns scheduler status."""
-    from src.dashboard.helpers import get_scheduler_status as dash_status
+    from src.utils.dashboard_helpers import get_scheduler_status as dash_status
 
     status = dash_status()
     assert "running" in status
@@ -222,7 +222,7 @@ def test_dashboard_get_scheduler_status() -> None:
 def test_dashboard_scheduler_status_import_error() -> None:
     """Dashboard helper handles import failure gracefully."""
     with patch.dict("sys.modules", {"src.scheduler_app": None}):
-        from src.dashboard.helpers import get_scheduler_status
+        from src.utils.dashboard_helpers import get_scheduler_status
 
         status = get_scheduler_status()
         assert status["running"] is False

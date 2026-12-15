@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.dashboard.helpers import (
+from src.utils.dashboard_helpers import (
     format_duration,
     format_status,
     get_connector_health,

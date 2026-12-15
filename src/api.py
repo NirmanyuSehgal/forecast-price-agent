@@ -375,10 +375,10 @@ def get_artifact_data(
 @app.get("/ui/dashboard")
 @limiter.exempt
 def dashboard_ui() -> Any:
-    """Return information about the Streamlit dashboard."""
+    """Return information about the Next.js dashboard."""
     return {
-        "message": "Streamlit dashboard available",
-        "command": "streamlit run src/dashboard/app.py",
+        "message": "Next.js dashboard available at / (proxied via frontend service)",
+        "url": "/",
         "api_base": "/",
     }
 

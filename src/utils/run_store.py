@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
@@ -23,7 +23,7 @@ _DATACLASS_REGISTRY: dict[str, type] = {}
 
 # Custom serializers for dataclasses that contain DataFrames
 # Format: {type_name: (serialize_func, deserialize_func)}
-_DATACLASS_SERIALIZERS: dict[str, tuple[callable, callable]] = {}
+_DATACLASS_SERIALIZERS: dict[str, tuple[Callable, Callable]] = {}
 
 
 def register_dataclass(cls: type) -> type:
@@ -33,7 +33,7 @@ def register_dataclass(cls: type) -> type:
 
 
 def register_dataclass_serializer(
-    cls: type, serialize: callable, deserialize: callable
+    cls: type, serialize: Callable, deserialize: Callable
 ) -> type:
     """Register custom serializer/deserializer for a dataclass that contains DataFrames."""
     _DATACLASS_REGISTRY[cls.__name__] = cls
