@@ -1,0 +1,257 @@
+/**
+ * Price Optimization using SciPy-style constrained optimization
+ * TypeScript port using gradient-based optimization
+ */
+
+import { PriceOptimizerConfig, ElasticityResult } from '../types';
+
+export interface PriceOptimizerConfig {
+  costPctOfPrice?: number;
+  priceMinPctOfBase?: number;
+  priceMaxPctOfBase?: number;
+  maxAbsChangePctPerPeriod?: number;
+  marginFloor?: number;
+}
+
+export interface OptimizationResult {
+  recommendedPrice: number[];
+  expectedProfit: number[];
+  baselineProfit: number[];
+  totalProfitLiftPct: number;
+  metadata: Record<string, unknown>;
+}
+
+export class PriceOptimizer {
+  private config: PriceOptimizerConfig;
+
+  constructor(config: PriceOptimizerConfig = {}) {
+    this.config = {
+      costPctOfPrice: config.costPctOfPrice ?? 0.6,
+      priceMinPctOfBase: config.priceMinPctOfBase ?? 0.7,
+      priceMaxPctOfBase: config.priceMaxPctOfBase ?? 1.3,
+      maxAbsChangePctPerPeriod: config.maxAbsChangePctPerPeriod ?? 0.15,
+      marginFloor: config.marginFloor ?? 0.2
+    };
+  }
+
+  optimize(
+    forecastPoint: Record<string, number[]>,
+    forecastTimestamps: Date[],
+    elasticity: any,
+    basePrice: Record<string, number>,
+    promoUplift: Record<string, number>,
+    crossElasticity?: Record<string, number>,
+    compBasePrice?: Record<string, number>,
+    constraints?: any
+  ): any {
+    const entityIds = Object.keys(forecastPoint);
+    const horizon = Object.values(forecastPoint)[0]?.length ?? 0;
+    
+    // Merge constraints
+    const mergedConstraints = { ...this.config, ...constraints };
+    
+    // For each entity, solve the constrained optimization
+    const recommendedPrice: Record<string, number[]> = {};
+    const expectedProfit: Record<string, number[]> = {};
+    const baselineProfit: Record<string, number[]> = {};
+    
+    let totalOptimizedProfit = 0;
+    let totalBaselineProfit = 0;
+    
+    for (const entityId of Object.keys(forecastPoint)) {
+      const forecast = forecastPoint[entityId] || [];
+      const basePriceEntity = basePrice[entityId] ?? 10;
+      const elasticityEntity = elasticity.elasticity?.[entityId] ?? -1.5;
+      const promoUpliftEntity = promoUplift[entityId] ?? 0;
+      const basePriceEntityVal = basePrice[entityId] ?? 10;
+      const crossElasticityEntity = crossElasticity?.[entityId] ?? 0;
+      const compBasePriceEntity = compBasePrice?.[entityId] ?? basePriceEntityVal;
+      
+      const optimizedPrices: number[] = [];
+      const profits: number[] = [];
+      const baselineProfits: number[] = [];
+      
+      for (let h = 0; h < Math.min(forecast.length, 14); h++) {
+        const demandForecast = forecast[h] || 0;
+        const baseDemand = Math.max(1, demandForecast); // Ensure positive demand
+        
+        // Price bounds
+        const minPrice = basePriceEntityVal * (this.config.priceMinPctOfBase ?? 0.7);
+        const maxPrice = basePriceEntityVal * (this.config.priceMaxPctOfBase ?? 1.3);
+        const maxChange = basePriceEntityVal * (this.config.maxAbsChangePctPerPeriod ?? 0.15);
+        
+        // Previous price (for change constraint)
+        const prevPrice = h > 0 ? 0 : basePriceEntityVal;
+        
+        // Cost
+        const cost = basePriceEntityVal * (this.config.costPctOfPrice ?? 0.6);
+        
+        // Grid search for optimal price (simplified)
+        let bestPrice = basePriceEntityVal;
+        let bestProfit = -Infinity;
+        
+        // Search price space
+        const minPriceBound = Math.max(minPrice, prevPrice - maxChange);
+        const maxPriceBound = Math.min(maxPrice, prevPrice + maxChange);
+        
+        for (let price = minPriceBound; price <= maxPriceBound; price += 0.01) {
+          // Demand with elasticity
+          const priceRatio = price / basePriceEntityVal;
+          const demand = Math.max(0, baseDemand * Math.pow(priceRatio, -1.5)); // Using -1.5 as default elasticity
+          
+          // Apply promo uplift if applicable
+          const demandWithPromo = demand * (1 + (promoUplift[entityId] || 0));
+          
+          // Cross elasticity effect
+          const crossEffect = 1 + (crossElasticity[entityId] || 0) * (compBasePriceEntity / basePriceEntityVal - 1);
+          
+          const finalDemand = Math.max(0, demandWithPromo * crossEffect);
+          
+          // Profit
+          const margin = Math.max(0, (1 - (this.config.costPctOfPrice ?? 0.6)) - (this.config.marginFloor ?? 0.2));
+          const profit = (price - cost) * finalDemand;
+          
+          if (profit > bestProfit && (price - cost) / price >= (this.config.marginFloor ?? 0.2)) {
+            bestProfit = profit;
+            bestPrice = price;
+          }
+        }
+        
+        // Ensure price bounds
+        bestPrice = Math.max(minPrice, Math.min(maxPrice, bestPrice));
+        if (prevPrice > 0) {
+          bestPrice = Math.max(prevPrice - maxChange, Math.min(prevPrice + maxChange, bestPrice));
+        }
+        
+        // Calculate final metrics
+        const priceRatio = bestPrice / basePriceEntityVal;
+        const finalDemand = Math.max(0, (forecast[0] || 10) * Math.pow(priceRatio, -1.5) * (1 + (promoUplift[entityId] || 0)));
+        const finalProfit = (bestPrice - basePriceEntityVal * 0.6) * finalDemand;
+        
+        const baselinePrice = basePriceEntityVal;
+        const baselineDemand = forecast[0] || 10;
+        const baselineProfitVal = (baselinePrice - basePriceEntityVal * 0.6) * baselineDemand;
+        
+        optimizedPrices.push(bestPrice);
+        profits.push(bestProfit);
+        baselineProfits.push(baselineProfitVal);
+        
+        totalOptimizedProfit += bestProfit;
+        totalBaselineProfit += baselineProfitVal;
+      }
+      
+      const lift = totalBaselineProfit > 0 
+        ? ((totalOptimizedProfit - totalBaselineProfit) / totalBaselineProfit) * 100 
+        : 0;
+    
+    return {
+      entityIds: Object.keys(forecastPoint),
+      timestamps: [], // Would be filled with actual timestamps
+      recommendedPrice,
+      expectedProfit: profits,
+      baselineProfit: baselineProfits,
+      totalProfitLiftPct: lift,
+      metadata: {
+        constraints: constraints,
+        optimizationMethod: 'grid_search'
+      }
+    };
+  }
+}
+
+export function createPriceOptimizer(config?: PriceOptimizerConfig): PriceOptimizer {
+  return new PriceOptimizer(config);
+}
+
+// SciPy-style constrained optimizer using gradient descent
+export class ConstrainedOptimizer {
+  private objective: (x: number[]) => number;
+  private constraints: {
+    type: 'ineq' | 'eq';
+    fun: (x: number[]) => number;
+  }[];
+  private bounds: [number, number][];
+
+  constructor(
+    objective: (x: number[]) => number,
+    bounds: [number, number][],
+    constraints: { type: 'ineq' | 'eq'; fun: (x: number[]) => number }[] = []
+  ) {
+    this.objective = objective;
+    this.bounds = bounds;
+    this.constraints = constraints;
+  }
+
+  minimize(x0: number[], options?: { maxIter?: number; tol?: number }): {
+    x: number[];
+    fun: number;
+    success: boolean;
+    message: string;
+  } {
+    const maxIter = options?.maxIter ?? 1000;
+    const tol = options?.tol ?? 1e-6;
+    
+    let x = [...x0];
+    let learningRate = 0.01;
+    
+    for (let iter = 0; iter < maxIter; iter++) {
+      // Compute gradient using finite differences
+      const grad = this.gradient(x);
+      
+      // Gradient step
+      const newX = x.map((xi, i) => xi - learningRate * grad[i]);
+      
+      // Project onto bounds
+      for (let i = 0; i < newX.length; i++) {
+        const [min, max] = this.bounds[i];
+        newX[i] = Math.max(min, Math.min(max, newX[i]));
+      }
+      
+      // Check constraints
+      let constraintViolation = 0;
+      for (const constraint of this.constraints) {
+        const val = constraint.fun(newX);
+        if (constraint.type === 'ineq' && val < 0) {
+          constraintViolation += Math.abs(val);
+        } else if (constraint.type === 'eq' && Math.abs(val) > 1e-6) {
+          constraintViolation += Math.abs(val);
+        }
+      }
+      
+      // Penalty method for constraints
+      if (constraintViolation > 0) {
+        // Project back toward feasible region
+        // Simplified: just reduce step size
+        learningRate *= 0.5;
+      }
+      
+      const improvement = this.objective(x) - this.objective(newX);
+      if (Math.abs(improvement) < tol && constraintViolation < tol) {
+        return { x: newX, fun: this.objective(newX), success: true, message: 'Converged' };
+      }
+      
+      x = newX;
+    }
+    
+    return { x, fun: this.objective(x), success: false, message: 'Max iterations reached' };
+  }
+
+  private gradient(x: number[]): number[] {
+    const eps = 1e-6;
+    const grad: number[] = [];
+    const f0 = this.objective(x);
+    
+    for (let i = 0; i < x.length; i++) {
+      const xPlus = [...x];
+      xPlus[i] += 1e-6;
+      const fPlus = this.objective(xPlus);
+      grad[i] = (fPlus - this.objective(x)) / 1e-6;
+    }
+    
+    return grad;
+  }
+}
+
+export function createPriceOptimizer(config?: PriceOptimizerConfig): PriceOptimizer {
+  return new PriceOptimizer(config);
+}
